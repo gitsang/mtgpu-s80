@@ -86,7 +86,7 @@ Ubuntu）内，所以要打两个补丁（`patches/0001-debian-12-kernel-6.1-com
 
 ```bash
 # 1) 从自备的官方 .deb 展开源码树到 /usr/src/mtgpu-3.0.0 并打补丁
-scripts/extract-driver-tree.sh ~/musa/musa_3.0.0-pc.amd64.deb --apply-patches
+scripts/extract-driver-tree.sh ~/src/musa/musa_3.0.0-pc.amd64.deb --apply-patches
 
 # 2) 重建 DKMS 模块并重启
 sudo dkms remove  -m mtgpu -v 3.0.0 -k $(uname -r) || true
