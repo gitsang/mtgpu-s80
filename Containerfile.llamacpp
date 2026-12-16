@@ -1,0 +1,44 @@
+# llama.cpp（ggml-musa）推理镜像，基于基础镜像 musa-s80:tm2.0.0-sdk4.0.1。
+# 仓库: https://github.com/gitsang/mtgpu-s80
+#
+# 构建（不要直接 docker build：build context 由 scripts/build-llamacpp.sh 组装到
+#       /mnt/musa-stack/llamacpp-ctx/）:
+#   scripts/build-llamacpp.sh          # -> musa-llamacpp:s80
+#
+# 运行:
+#   docker run --rm --runtime mthreads \
+#     -v /usr/local/musa/lib:/host-musa-lib:ro \
+#     -v /mnt/models:/mnt/models \
+#     musa-llamacpp:s80 -m /mnt/models/x.gguf -ngl 99 -c 4096 -fa on --host 0.0.0.0 --port 8080
+#
+# 本镜像只装 llama.cpp 的二进制与运行库（MIT 许可，见上游 llama.cpp LICENSE），
+# 不分发源码；二进制由独立的 llama.cpp 构建产出（见 README「llama.cpp 镜像」一节）。
+FROM musa-s80:tm2.0.0-sdk4.0.1
+
+# 1) llama.cpp 二进制：llama-server 等可执行文件 + libggml*.so / libllama*.so
+#    （同一目录，互相链接；构建脚本已排除 core 之类垃圾文件）
+COPY bin/ /opt/llama/bin/
+
+# 2) OpenMP 运行库：mcc 4.3.0 的 -fopenmp=libomp 需要 libomp 14，基础镜像只有
+#    conda py310 环境里那份 /opt/conda/envs/py310/lib/libomp.so。
+#    必须单独放一个目录（/opt/omp-lib），不能把整个 conda lib 目录加进搜索路径：
+#    那里的 libtinfo.so.6 是宽字符版本，缺 libmusa.so.1.5 需要的 NCURSES6_TINFO_*
+#    版本化符号。
+COPY omp-lib/ /opt/omp-lib/
+
+# 3) 库搜索顺序（顺序敏感）：
+#    宿主 1.5 驱动 > SDK 4.0.1 配套库(mudnn 2.8.1/mublas) > libomp > llama.cpp 自身 .so
+#    > 镜像旧 musa 3.1.0 > UMD 快照。
+#    注意 /opt/llama/bin 必须在 LD_LIBRARY_PATH 里：这些 .so 的 DT_RUNPATH 里保留的是
+#    构建机路径（/mnt/llama-cpp/build-final/bin），在镜像里不存在。
+ENV LD_LIBRARY_PATH=/host-musa-lib:/opt/stack/lib:/opt/omp-lib:/opt/llama/bin:/usr/local/musa/lib:/opt/driver-libs
+
+WORKDIR /opt/llama/bin
+
+# 基础镜像带 CMD（跑 verify_musa.py），ENTRYPOINT 非空后 CMD 会被当作默认参数，
+# 这里清空，保证不带参数运行时 llama-server 只按自己的默认值启动。
+CMD []
+
+EXPOSE 8080
+
+ENTRYPOINT ["/opt/llama/bin/llama-server"]
