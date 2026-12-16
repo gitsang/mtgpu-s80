@@ -1,0 +1,27 @@
+diff --git a/src/common/os-interface.c b/src/common/os-interface.c
+index f49b243..e1bf71f 100644
+--- a/src/common/os-interface.c
++++ b/src/common/os-interface.c
+@@ -3234,7 +3234,7 @@ void os_pci_release_resource(struct pci_dev *dev, int resno)
+ 
+ int os_pci_resize_resource(struct pci_dev *dev, int resno, int size)
+ {
+-	return pci_resize_resource(dev,  resno,  size);
++	return pci_resize_resource(dev, resno, size, 0);
+ }
+ 
+ void os_pci_assign_unassigned_bus_resources(struct pci_bus *bus)
+@@ -4614,7 +4614,12 @@ bool os_capable_cap_ipc_lock(void)
+ 
+ char *os_get_utsname_version(void)
+ {
+-	return init_uts_ns.name.version;
++	/* Debian kernel version string lacks "Ubuntu"; mtgpu binary blob
++	 * whitelists distro by strstr(version, "Ubuntu"). Append marker. */
++	static char version_with_marker[256];
++	snprintf(version_with_marker, sizeof(version_with_marker),
++		 "%s Ubuntu", init_uts_ns.name.version);
++	return version_with_marker;
+ }
+ 
+ char *os_get_uts_sysname(void)
